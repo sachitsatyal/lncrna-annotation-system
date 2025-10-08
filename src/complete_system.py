@@ -14,6 +14,9 @@ from interaction_agent import InteractionAgent
 from groq import Groq
 
 class CompleteLncRNASystem:
+    """
+    End-to-end system: Query → Data Collection → Graph Building → NLG Answer
+    """
     
     def __init__(self, groq_api_key):
         print("Initializing Complete lncRNA Annotation System...")
@@ -31,6 +34,9 @@ class CompleteLncRNASystem:
         print("✓ System initialized")
     
     def process_query(self, query):
+        """
+        Complete pipeline: Query → Answer with reasoning
+        """
         print("\n" + "="*80)
         print("🔬 COMPLETE lncRNA FUNCTIONAL ANNOTATION PIPELINE")
         print("="*80)
@@ -68,6 +74,8 @@ class CompleteLncRNASystem:
         }
     
     def _orchestrate(self, query):
+        """Use LLM to understand query and plan execution"""
+        
         known_lncrnas = {
             'MALAT1': 'ENSG00000251562',
             'NEAT1': 'ENSG00000245532',
@@ -134,6 +142,8 @@ Agents: [comma-separated]"""
         }
     
     def _collect_data(self, analysis):
+        """Call appropriate agents based on analysis"""
+        
         results = {
             'lncrna_name': analysis['lncrna_name'],
             'lncrna_id': analysis['lncrna_id'],
@@ -164,6 +174,8 @@ Agents: [comma-separated]"""
         return results
     
     def _build_graph(self, results):
+        """Build knowledge graph from collected data"""
+        
         graph = nx.MultiDiGraph()
         
         lncrna_node = f"lncrna:{results['lncrna_name']}"
@@ -205,6 +217,8 @@ Agents: [comma-separated]"""
         return graph
     
     def _calculate_confidence(self, graph):
+        """Calculate confidence scores"""
+        
         confidences = []
         for u, v, data in graph.edges(data=True):
             conf = data.get('confidence', 0.5)
@@ -235,6 +249,8 @@ Agents: [comma-separated]"""
         else: return "Low"
     
     def _generate_answer(self, query, results, confidence_summary):
+        """Generate natural language answer"""
+        
         context_parts = []
         context_parts.append(f"lncRNA: {results['lncrna_name']}")
         
@@ -244,15 +260,7 @@ Agents: [comma-separated]"""
         
         if 'sequence' in results:
             seq = results['sequence']
-            context_parts.append(f"\nSequence Information:")
             context_parts.append(f"Length: {seq.get('length')} nt, GC: {seq.get('gc_content')}%")
-            
-            # Include actual sequence
-            if 'sequence' in seq and seq['sequence']:
-                full_seq = seq['sequence']
-                context_parts.append(f"\nFull nucleotide sequence ({len(full_seq)} nt):")
-                context_parts.append(f"First 200 nt: {full_seq[:200]}...")
-                context_parts.append(f"Last 100 nt: ...{full_seq[-100:]}")
         
         if 'interactions' in results:
             proteins = results['interactions'].get('protein_interactions', [])
@@ -279,7 +287,7 @@ Data:
 
 Overall confidence: {confidence_summary['overall_confidence']}
 
-Provide a clear, scientific answer. If asked for a sequence, provide it. Start with yes/no if applicable, then explain with specific evidence and confidence levels.
+Provide a clear, scientific answer. Start with yes/no if applicable, then explain with specific evidence and confidence levels.
 
 Answer:"""
 
@@ -287,7 +295,7 @@ Answer:"""
             model="llama-3.3-70b-versatile",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3,
-            max_tokens=800
+            max_tokens=500
         )
         
         answer = response.choices[0].message.content.strip()
@@ -301,6 +309,8 @@ Answer:"""
         return answer
     
     def visualize_graph(self):
+        """Visualize the knowledge graph"""
+        
         if self.current_graph is None:
             print("No graph to visualize. Run a query first.")
             return
