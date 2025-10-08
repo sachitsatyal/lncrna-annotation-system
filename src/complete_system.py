@@ -14,9 +14,6 @@ from interaction_agent import InteractionAgent
 from groq import Groq
 
 class CompleteLncRNASystem:
-    """
-    End-to-end system: Query → Data Collection → Graph Building → NLG Answer
-    """
     
     def __init__(self, groq_api_key):
         print("Initializing Complete lncRNA Annotation System...")
@@ -34,9 +31,6 @@ class CompleteLncRNASystem:
         print("✓ System initialized")
     
     def process_query(self, query):
-        """
-        Complete pipeline: Query → Answer with reasoning
-        """
         print("\n" + "="*80)
         print("🔬 COMPLETE lncRNA FUNCTIONAL ANNOTATION PIPELINE")
         print("="*80)
@@ -52,7 +46,7 @@ class CompleteLncRNASystem:
         
         print("\nSTEP 3: Knowledge Graph Construction")
         print("-" * 40)
-        graph = self._build_graph(results)
+        graph = self._build_graph(results, analysis)
         
         print("\nSTEP 4: Confidence Analysis")
         print("-" * 40)
@@ -60,7 +54,7 @@ class CompleteLncRNASystem:
         
         print("\nSTEP 5: Generating Natural Language Answer")
         print("-" * 40)
-        answer = self._generate_answer(query, results, confidence_summary)
+        answer = self._generate_answer(query, results, confidence_summary, analysis)
         
         self.current_graph = graph
         self.current_results = results
@@ -85,20 +79,25 @@ class CompleteLncRNASystem:
             'MEG3': 'ENSG00000214548'
         }
         
-        prompt = f"""Analyze this lncRNA query and extract information.
+        prompt = f"""Analyze this lncRNA/miRNA/protein query and extract information.
 
 Query: "{query}"
 
 Known lncRNAs: {', '.join(known_lncrnas.keys())}
 
+Query types:
+- lncRNA query: asking about a specific lncRNA (e.g., "What does MALAT1 interact with?")
+- Reverse query: asking which lncRNAs interact with a miRNA/protein (e.g., "Which lncRNAs interact with miR-21?")
+
 Available agents:
-- literature: Research papers
 - expression: Genomic location and expression
 - sequence: Sequence and structure
-- interaction: Protein and miRNA interactions
+- interaction: Protein and miRNA interactions (also does reverse lookup)
 
 Respond EXACTLY in this format:
-lncRNA: [name]
+QueryType: [lncRNA or reverse]
+Entity: [name of lncRNA, miRNA, or protein]
+EntityType: [lncRNA, miRNA, or protein]
 Intent: [what user wants]
 Agents: [comma-separated]"""
 
@@ -112,17 +111,23 @@ Agents: [comma-separated]"""
         llm_output = response.choices[0].message.content.strip()
         
         lines = llm_output.strip().split('\n')
-        lncrna_name = None
-        lncrna_id = None
+        query_type = 'lncRNA'  # default
+        entity_name = None
+        entity_type = 'lncRNA'
+        entity_id = None
         intent = ""
         agents_needed = []
         
         for line in lines:
-            if line.startswith('lncRNA:'):
-                name = line.split(':', 1)[1].strip()
-                if name in known_lncrnas:
-                    lncrna_name = name
-                    lncrna_id = known_lncrnas[name]
+            if line.startswith('QueryType:'):
+                query_type = line.split(':', 1)[1].strip().lower()
+            elif line.startswith('Entity:'):
+                entity_name = line.split(':', 1)[1].strip()
+                # Check if it's a known lncRNA
+                if entity_name in known_lncrnas:
+                    entity_id = known_lncrnas[entity_name]
+            elif line.startswith('EntityType:'):
+                entity_type = line.split(':', 1)[1].strip().lower()
             elif line.startswith('Intent:'):
                 intent = line.split(':', 1)[1].strip()
             elif line.startswith('Agents:'):
@@ -130,13 +135,16 @@ Agents: [comma-separated]"""
                 agents_needed = [a.strip() for a in agents_str.split(',')]
         
         print(f"🤖 LLM Analysis:")
-        print(f"   lncRNA: {lncrna_name}")
+        print(f"   Query Type: {query_type}")
+        print(f"   Entity: {entity_name} ({entity_type})")
         print(f"   Intent: {intent}")
         print(f"   Agents: {', '.join(agents_needed)}")
         
         return {
-            'lncrna_name': lncrna_name,
-            'lncrna_id': lncrna_id,
+            'query_type': query_type,
+            'entity_name': entity_name,
+            'entity_type': entity_type,
+            'entity_id': entity_id,
             'intent': intent,
             'agents_needed': agents_needed
         }
@@ -145,44 +153,71 @@ Agents: [comma-separated]"""
         """Call appropriate agents based on analysis"""
         
         results = {
-            'lncrna_name': analysis['lncrna_name'],
-            'lncrna_id': analysis['lncrna_id'],
+            'query_type': analysis['query_type'],
+            'entity_name': analysis['entity_name'],
+            'entity_type': analysis['entity_type'],
+            'entity_id': analysis['entity_id'],
             'intent': analysis['intent']
         }
         
+        # Handle reverse queries (miRNA/protein → lncRNAs)
+        if analysis['query_type'] == 'reverse':
+            print(f"   → InteractionAgent (Reverse Lookup)")
+            results['reverse_interactions'] = self.int_agent.fetch_lncrnas_for_partner(
+                analysis['entity_name'], 
+                analysis['entity_type']
+            )
+            return results
+        
+        # Handle normal lncRNA queries
         for agent in analysis['agents_needed']:
-            if agent == 'literature':
-                print("   → LiteratureAgent")
-                results['literature'] = {
-                    'papers': self.lit_agent.fetch_papers(analysis['lncrna_name'], max_results=5)
-                }
-            elif agent == 'expression':
+            if agent == 'expression' and analysis['entity_id']:
                 print("   → ExpressionAgent")
                 results['expression'] = self.expr_agent.fetch_expression(
-                    analysis['lncrna_id'], analysis['lncrna_name']
+                    analysis['entity_id'], analysis['entity_name']
                 )
-            elif agent == 'sequence':
+            elif agent == 'sequence' and analysis['entity_id']:
                 print("   → SequenceStructureAgent")
-                results['sequence'] = self.seq_agent.fetch_data(analysis['lncrna_id'])
+                results['sequence'] = self.seq_agent.fetch_data(analysis['entity_id'])
             elif agent == 'interaction':
                 print("   → InteractionAgent")
                 results['interactions'] = self.int_agent.fetch_interactions(
-                    analysis['lncrna_name'], analysis['lncrna_id']
+                    analysis['entity_name'], analysis['entity_id']
                 )
         
-        print(f"   ✓ Data collected from {len(analysis['agents_needed'])} agents")
+        print(f"   ✓ Data collected")
         return results
     
-    def _build_graph(self, results):
+    def _build_graph(self, results, analysis):
         """Build knowledge graph from collected data"""
         
         graph = nx.MultiDiGraph()
         
-        lncrna_node = f"lncrna:{results['lncrna_name']}"
+        # Handle reverse queries (miRNA/protein → lncRNAs)
+        if results.get('query_type') == 'reverse':
+            partner_node = f"{results['entity_type']}:{results['entity_name']}"
+            graph.add_node(partner_node, 
+                          type=results['entity_type'],
+                          name=results['entity_name'])
+            
+            if 'reverse_interactions' in results:
+                for lncrna in results['reverse_interactions'].get('lncrnas', []):
+                    lncrna_node = f"lncrna:{lncrna['lncrna']}"
+                    graph.add_node(lncrna_node, type='lncRNA', name=lncrna['lncrna'])
+                    graph.add_edge(partner_node, lncrna_node,
+                                 type='interacts_with',
+                                 method=lncrna['method'],
+                                 confidence=lncrna['confidence'])
+            
+            print(f"   ✓ Graph: {graph.number_of_nodes()} nodes, {graph.number_of_edges()} edges")
+            return graph
+        
+        # Handle normal lncRNA queries
+        lncrna_node = f"lncrna:{results['entity_name']}"
         graph.add_node(lncrna_node, 
                       type='lncRNA',
-                      name=results['lncrna_name'],
-                      gene_id=results['lncrna_id'])
+                      name=results['entity_name'],
+                      gene_id=results['entity_id'])
         
         if 'expression' in results:
             expr = results['expression']
@@ -248,33 +283,52 @@ Agents: [comma-separated]"""
         elif conf >= 0.6: return "Medium"
         else: return "Low"
     
-    def _generate_answer(self, query, results, confidence_summary):
+    def _generate_answer(self, query, results, confidence_summary, analysis):
         """Generate natural language answer"""
         
         context_parts = []
-        context_parts.append(f"lncRNA: {results['lncrna_name']}")
         
-        if 'expression' in results:
-            expr = results['expression']
-            context_parts.append(f"Location: chr{expr.get('chromosome')}, {expr.get('start')}-{expr.get('end')}")
-        
-        if 'sequence' in results:
-            seq = results['sequence']
-            context_parts.append(f"Length: {seq.get('length')} nt, GC: {seq.get('gc_content')}%")
-        
-        if 'interactions' in results:
-            proteins = results['interactions'].get('protein_interactions', [])
-            mirnas = results['interactions'].get('mirna_interactions', [])
+        # Handle reverse queries
+        if results.get('query_type') == 'reverse':
+            context_parts.append(f"{results['entity_type']}: {results['entity_name']}")
             
-            if proteins:
-                context_parts.append(f"\nProteins ({len(proteins)}):")
-                for p in proteins:
-                    context_parts.append(f"  - {p['partner']} (confidence: {p['confidence']})")
+            if 'reverse_interactions' in results:
+                lncrnas = results['reverse_interactions'].get('lncrnas', [])
+                context_parts.append(f"\nInteracting lncRNAs ({len(lncrnas)}):")
+                for lnc in lncrnas[:20]:  # Limit to 20
+                    context_parts.append(f"  - {lnc['lncrna']} (method: {lnc['method']}, confidence: {lnc['confidence']})")
+        else:
+            # Handle normal lncRNA queries
+            context_parts.append(f"lncRNA: {results['entity_name']}")
             
-            if mirnas:
-                context_parts.append(f"\nmiRNAs ({len(mirnas)}):")
-                for m in mirnas:
-                    context_parts.append(f"  - {m['partner']} (confidence: {m['confidence']})")
+            if 'expression' in results:
+                expr = results['expression']
+                context_parts.append(f"Location: chr{expr.get('chromosome')}, {expr.get('start')}-{expr.get('end')}")
+            
+            if 'sequence' in results:
+                seq = results['sequence']
+                context_parts.append(f"\nSequence Information:")
+                context_parts.append(f"Length: {seq.get('length')} nt, GC: {seq.get('gc_content')}%")
+                
+                if 'sequence' in seq and seq['sequence']:
+                    full_seq = seq['sequence']
+                    context_parts.append(f"\nFull nucleotide sequence ({len(full_seq)} nt):")
+                    context_parts.append(f"First 200 nt: {full_seq[:200]}...")
+                    context_parts.append(f"Last 100 nt: ...{full_seq[-100:]}")
+            
+            if 'interactions' in results:
+                proteins = results['interactions'].get('protein_interactions', [])
+                mirnas = results['interactions'].get('mirna_interactions', [])
+                
+                if proteins:
+                    context_parts.append(f"\nProteins ({len(proteins)}):")
+                    for p in proteins:
+                        context_parts.append(f"  - {p['partner']} (confidence: {p['confidence']})")
+                
+                if mirnas:
+                    context_parts.append(f"\nmiRNAs ({len(mirnas)}):")
+                    for m in mirnas:
+                        context_parts.append(f"  - {m['partner']} (confidence: {m['confidence']})")
         
         context = "\n".join(context_parts)
         
@@ -287,7 +341,7 @@ Data:
 
 Overall confidence: {confidence_summary['overall_confidence']}
 
-Provide a clear, scientific answer. Start with yes/no if applicable, then explain with specific evidence and confidence levels.
+Provide a clear, scientific answer. If asked for a sequence, provide it. Start with yes/no if applicable, then explain with specific evidence and confidence levels.
 
 Answer:"""
 
@@ -295,7 +349,7 @@ Answer:"""
             model="llama-3.3-70b-versatile",
             messages=[{"role": "user", "content": prompt}],
             temperature=0.3,
-            max_tokens=500
+            max_tokens=800
         )
         
         answer = response.choices[0].message.content.strip()
@@ -329,7 +383,7 @@ Answer:"""
             elif node_type == 'protein':
                 node_colors.append('#4ECDC4')
                 node_sizes.append(2000)
-            elif node_type == 'miRNA':
+            elif node_type == 'miRNA' or node_type == 'mirna':
                 node_colors.append('#95E1D3')
                 node_sizes.append(2000)
         

@@ -151,3 +151,47 @@ class InteractionAgent:
             ]
         }
         return mock.get(gene_name, [])
+    
+    def fetch_lncrnas_for_partner(self, partner_name, partner_type='miRNA'):
+        """
+        Reverse lookup: Find which lncRNAs interact with a given miRNA or protein
+
+        Args:
+            partner_name: Name of miRNA (e.g., 'hsa-miR-106a-3p') or protein
+            partner_type: 'miRNA' or 'protein'
+        """
+        print(f"Finding lncRNAs that interact with {partner_name}...")
+
+        if not self.data_loaded:
+            return {'partner_name': partner_name, 'partner_type': partner_type, 'lncrnas': []}
+
+        # Select appropriate dataframe
+        if partner_type.lower() == 'mirna':
+            df = self.mirna_df
+        else:
+            df = self.protein_df
+
+        # Normalize partner name for matching
+        partner_normalized = partner_name.upper().replace('-', '').replace('_', '')
+
+        # Find interactions
+        mask = df['partner_name'].str.upper().str.replace('-', '').str.replace('_', '').str.contains(partner_normalized, na=False)
+        interactions = df[mask]
+
+        lncrnas = []
+        for _, row in interactions.iterrows():
+            lncrnas.append({
+                'lncrna': row['lncrna_name'],
+                'lncrna_id': row['lncrna_id'] if 'lncrna_id' in row else None,
+                'method': str(row['method']) if pd.notna(row['method']) else 'Unknown',
+                'confidence': self._calculate_confidence(row['method']),
+                'pmid': str(row['pmid']) if pd.notna(row['pmid']) else None
+            })
+
+        print(f"✓ Found {len(lncrnas)} lncRNA interactions")
+
+        return {
+            'partner_name': partner_name,
+            'partner_type': partner_type,
+            'lncrnas': lncrnas
+        }
