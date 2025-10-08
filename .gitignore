@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+data/
+dataset/
+configs/
+*.ipynb
+.streamlit/secrets.toml
