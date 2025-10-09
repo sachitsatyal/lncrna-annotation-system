@@ -1064,61 +1064,62 @@ ORIGIN
         return '\n'.join(lines)
     
     def get_exon_structure(self, gene_id):
-            """
-            Get exon structure from Ensembl API
-            (Structure at gene level, not sequence structure)
-            """
+        """
+        Get exon structure from Ensembl API
+        (Structure at gene level, not sequence structure)
+        """
+        
+        if not gene_id:
+            return {'error': 'No gene ID provided'}
+        
+        try:
+            url = f"{self.ensembl_url}/lookup/id/{gene_id}?expand=1"
+            headers = {"Content-Type": "application/json"}
+            response = requests.get(url, headers=headers, timeout=30)
+            
+            if response.status_code == 200:
+                data = response.json()
+                transcripts = data.get('Transcript', [])
+                
+                if transcripts:
+                    transcript = transcripts[0]
+                    exons = transcript.get('Exon', [])
+                    
+                    exon_info = []
+                    for exon in exons:
+                        exon_info.append({
+                            'exon_id': exon.get('id'),
+                            'start': exon.get('start'),
+                            'end': exon.get('end'),
+                            'length': exon.get('end') - exon.get('start') + 1
+                        })
+                    
+                    return {
+                        'num_exons': len(exons),
+                        'exons': exon_info,
+                        'transcript_id': transcript.get('id'),
+                        'biotype': transcript.get('biotype')
+                    }
+            
+            return {'error': f'Could not fetch exon structure: {response.status_code}'}
+            
+        except Exception as e:
+            return {'error': f'API request failed: {str(e)}'}
+    
+    def __repr__(self):
+        """String representation of agent status"""
+        
+        lncrna_count = len(self.lncrna_index)
+        lncrna_seq_count = len(self.lncrna_sequences)
+        mirna_count = len(self.mirna_index)
+        is_ready = 'Ready' if self.lncrna_index and self.mirna_index else 'Databases not loaded'
+        
+        return f"""SequenceStructureAgent(
+    GENCODE: {lncrna_count} genes, {lncrna_seq_count} sequences
+    miRBase: {mirna_count} human miRNAs
+    Status: {is_ready}
+)"""
 
-            if not gene_id:
-                return {'error': 'No gene ID provided'}
-
-            try:
-                url = f"{self.ensembl_url}/lookup/id/{gene_id}?expand=1"
-                headers = {"Content-Type": "application/json"}
-                response = requests.get(url, headers=headers, timeout=30)
-
-                if response.status_code == 200:
-                    data = response.json()
-                    transcripts = data.get('Transcript', [])
-
-                    if transcripts:
-                        transcript = transcripts[0]
-                        exons = transcript.get('Exon', [])
-
-                        exon_info = []
-                        for exon in exons:
-                            exon_info.append({
-                                'exon_id': exon.get('id'),
-                                'start': exon.get('start'),
-                                'end': exon.get('end'),
-                                'length': exon.get('end') - exon.get('start') + 1
-                            })
-
-                        return {
-                            'num_exons': len(exons),
-                            'exons': exon_info,
-                            'transcript_id': transcript.get('id'),
-                            'biotype': transcript.get('biotype')
-                        }
-
-                return {'error': f'Could not fetch exon structure: {response.status_code}'}
-
-            except Exception as e:
-                return {'error': f'API request failed: {str(e)}'}
-
-        def __repr__(self):
-            """String representation of agent status"""
-
-            lncrna_count = len(self.lncrna_index)
-            lncrna_seq_count = len(self.lncrna_sequences)
-            mirna_count = len(self.mirna_index)
-            is_ready = 'Ready' if self.lncrna_index and self.mirna_index else 'Databases not loaded'
-
-            return f"""SequenceStructureAgent(
-        GENCODE: {lncrna_count} genes, {lncrna_seq_count} sequences
-        miRBase: {mirna_count} human miRNAs
-        Status: {is_ready}
-    )"""
 
 
 # Example usage and testing
