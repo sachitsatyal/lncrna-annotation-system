@@ -1,5 +1,8 @@
 streamlit
+groq
 networkx
 matplotlib
+pandas
 requests
-groq
+biopython
+ViennaRNA
