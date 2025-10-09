@@ -236,7 +236,7 @@ if analyze_button:
             
             # TAB 1: ANSWER
             with tab1:
-                st.markdown("### 💬 AI-Generated Answer")
+                st.markdown("### 💬 Descriptive Answer")
                 
                 # Show intent badge
                 intent = result.get('intent', 'general')
