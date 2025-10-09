@@ -5,11 +5,21 @@ Version 2.0 - With Structure Prediction & Intent Detection
 
 import streamlit as st
 import sys
-sys.path.append('./src')
+import os
 
-from complete_system import CompleteLncRNASystem
-import networkx as nx
-import matplotlib.pyplot as plt
+# Add src to path
+sys.path.append('./src')
+sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
+
+# Import with error handling
+try:
+    from complete_system import CompleteLncRNASystem
+    import networkx as nx
+    import matplotlib.pyplot as plt
+except ImportError as e:
+    st.error(f"Import Error: {e}")
+    st.info("Please ensure all dependencies are installed: pip install -r requirements.txt")
+    st.stop()
 
 # Page config
 st.set_page_config(

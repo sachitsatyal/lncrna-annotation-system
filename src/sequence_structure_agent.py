@@ -3,13 +3,25 @@ SequenceStructureAgent - Comprehensive sequence and structure analysis
 Uses GENCODE for lncRNAs, miRBase for miRNAs, with ViennaRNA structure prediction
 """
 
+"""
+SequenceStructureAgent - Comprehensive sequence and structure analysis
+Uses GENCODE for lncRNAs, miRBase for miRNAs, with ViennaRNA structure prediction
+"""
+
 import requests
 import re
 import os
 import json
-from Bio import SeqIO
-from Bio.SeqUtils import gc_fraction
 from collections import defaultdict
+
+# Import Bio with error handling
+try:
+    from Bio import SeqIO
+    from Bio.SeqUtils import gc_fraction
+except ImportError:
+    print("Warning: Biopython not installed. Install with: pip install biopython")
+    SeqIO = None
+    gc_fraction = None
 
 class SequenceStructureAgent:
     

@@ -4,17 +4,28 @@ with Intent Detection and Specialized Response Formatting
 """
 
 import sys
-sys.path.append('./src')
+import os
+
+# Add current directory to path
+current_dir = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, current_dir)
 
 import networkx as nx
 import matplotlib.pyplot as plt
 import json
 from datetime import datetime
 
-from literature_agent import LiteratureAgent
-from expression_agent import ExpressionAgent
-from sequence_structure_agent import SequenceStructureAgent
-from interaction_agent import InteractionAgent
+# Import agents with error handling
+try:
+    from literature_agent import LiteratureAgent
+    from expression_agent import ExpressionAgent
+    from sequence_structure_agent import SequenceStructureAgent
+    from interaction_agent import InteractionAgent
+except ImportError as e:
+    print(f"Import error: {e}")
+    print(f"Current directory: {current_dir}")
+    print(f"Files in directory: {os.listdir(current_dir)}")
+    raise
 
 from groq import Groq
 
@@ -281,39 +292,43 @@ Agents: sequence, structure"""
                             include_structure=False
                         )
                         results['sequence'] = seq_data
-                    
+
                     # Get the actual sequence
                     sequence = results['sequence'].get('sequence')
-                    
+
                     if sequence:
-                        # Import structure predictor
-                        from structure_predictor import predict_rna_structure
-                        
-                        # For lncRNAs, predict structure of first 500 nt
-                        # For miRNAs, use full sequence (they're short)
-                        if analysis['entity_type'] == 'mirna':
-                            # Use precursor if available, otherwise mature
-                            if 'precursor' in results['sequence'] and results['sequence']['precursor']:
-                                pred_seq = results['sequence']['precursor'].get('sequence', sequence)
+                        # Import structure predictor HERE (not at top)
+                        try:
+                            from structure_predictor import predict_rna_structure
+
+                            # For lncRNAs, predict structure of first 500 nt
+                            # For miRNAs, use full sequence (they're short)
+                            if analysis['entity_type'] == 'mirna':
+                                # Use precursor if available, otherwise mature
+                                if 'precursor' in results['sequence'] and results['sequence']['precursor']:
+                                    pred_seq = results['sequence']['precursor'].get('sequence', sequence)
+                                else:
+                                    pred_seq = sequence
                             else:
-                                pred_seq = sequence
-                        else:
-                            # lncRNA - use first 500 nt
-                            pred_seq = sequence[:500]
-                        
-                        print(f"      Predicting structure for {len(pred_seq)} nt...")
-                        
-                        # Predict structure
-                        structure_result = predict_rna_structure(pred_seq, method='mfe')
-                        
-                        results['structure'] = structure_result
-                        results['structure_region'] = 'complete' if len(pred_seq) == len(sequence) else f'5\' {len(pred_seq)}nt region'
-                        
-                        print(f"      ✓ MFE: {structure_result.get('mfe', 'N/A')} kcal/mol")
-                        
+                                # lncRNA - use first 500 nt
+                                pred_seq = sequence[:500]
+
+                            print(f"      Predicting structure for {len(pred_seq)} nt...")
+
+                            # Predict structure
+                            structure_result = predict_rna_structure(pred_seq, method='mfe')
+
+                            results['structure'] = structure_result
+                            results['structure_region'] = 'complete' if len(pred_seq) == len(sequence) else f'5\' {len(pred_seq)}nt region'
+
+                            print(f"      ✓ MFE: {structure_result.get('mfe', 'N/A')} kcal/mol")
+
+                        except ImportError:
+                            print("   ⚠️ structure_predictor module not found")
+                            results['structure'] = {'error': 'Structure predictor not available'}
                     else:
                         results['structure'] = {'error': 'No sequence available for structure prediction'}
-                        
+
                 except ImportError:
                     print(f"   ⚠️ Structure predictor not available")
                     results['structure'] = {'error': 'ViennaRNA not installed'}
