@@ -4,7 +4,7 @@ A multi-agent LLM system that answers questions about human long non-coding RNAs
 
 An orchestrator built on Llama 3.3 70B (served by Groq) reads the question, works out which RNA it is about and what is being asked, and sends it to the four specialist agents it needs. Their results are assembled into an evidence graph, scored by how strong the supporting experiments are, and passed back to the LLM to write the answer.
 
-This is a research prototype from my Ph.D. work at the University of Texas at Arlington (October 2025). It is shared to show the approach, not as production software.
+This is the early version of **GAM-RAG**, a multi-agent system for annotating Alzheimer's disease-associated lncRNAs that I presented as a poster at the Alzheimer's Association International Conference (AAIC) 2026. GAM-RAG grew this design to 8 agents and added retrieval over graph embeddings from FALCON, my graph neural network for lncRNA function. This repository holds the earlier, general-purpose prototype from my Ph.D. work at the University of Texas at Arlington (October 2025). It is shared to show the approach, not as production software.
 
 ## How it works
 
@@ -92,6 +92,16 @@ system.visualize_graph()
 - **Structure prediction** uses ViennaRNA minimum free energy folding on the transcript sequence, which is less reliable for very long lncRNAs.
 - **Rule-based confidence.** Scores reflect evidence type, not how likely a specific interaction is to be real.
 
+## Citation
+
+If you use this work, please cite the poster:
+
+> Satyal S., Kuo Y.-F., Raji M., Fang X., Gao J. GAM-RAG: a multi-agent AI system for functional annotation of Alzheimer's disease-associated lncRNAs. Poster, Alzheimer's Association International Conference (AAIC), 2026.
+
 ## Contact
 
 Sachit Satyal, satyalsachit5@gmail.com, [sachitsatyal.github.io](https://sachitsatyal.github.io)
+
+## License
+
+MIT. See [LICENSE](LICENSE).
