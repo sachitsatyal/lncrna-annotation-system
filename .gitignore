@@ -1,13 +1,10 @@
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
-data/interaction_NPInterv5.expr.txt
-dataset/
+*.ipynb
 notebooks/
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
 dataset/
 configs/
-*.ipynb
+data/interaction_NPInterv5.expr.txt
 .streamlit/secrets.toml
+.env
