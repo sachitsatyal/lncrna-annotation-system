@@ -4,6 +4,8 @@ Ask a question about any human lncRNA or microRNA in plain English, such as "Wha
 
 A general-purpose LLM answers questions like these from memory and can invent sequences, structures or binding partners. Here the LLM only plans the work and writes up the result; the facts come from the agents and the databases behind them.
 
+**Built with:** Python, Llama 3.3 70B via the Groq API, custom multi-agent orchestration, ViennaRNA (RNA secondary structure and minimum free energy), Biopython, NetworkX (evidence graph), pandas, Ensembl REST API, Streamlit, matplotlib, Git LFS.
+
 An orchestrator built on Llama 3.3 70B (served by Groq) reads the question, works out which RNA it is about and what is being asked, and sends it to the four specialist agents it needs. Their results are assembled into an evidence graph, scored by how strong the supporting experiments are, and passed back to the LLM to write the answer.
 
 This is the early version of **GAM-RAG**, a multi-agent system for annotating Alzheimer's disease-associated lncRNAs that I presented as a poster at the Alzheimer's Association International Conference (AAIC) 2026. GAM-RAG grew this design to 8 agents and added retrieval over graph embeddings from FALCON, my graph neural network for lncRNA function. This repository holds the earlier, general-purpose prototype from my Ph.D. work at the University of Texas at Arlington (October 2025). It is shared to show the approach, not as production software.
