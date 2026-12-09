@@ -1,6 +1,8 @@
 # lncRNA Functional Annotation System
 
-A multi-agent LLM system that answers questions about human long non-coding RNAs (lncRNAs) and microRNAs, such as "What is the secondary structure of MALAT1?", "Which lncRNAs are targeted by miR-21?" or "What proteins does H19 interact with?". Every answer comes with the evidence behind it and a confidence score.
+Ask a question about any human lncRNA or microRNA in plain English, such as "What is the secondary structure of MALAT1?", "Which lncRNAs are targeted by miR-21?" or "What proteins does H19 interact with?", and get an answer built from real data: sequences from GENCODE and miRBase, folding from ViennaRNA, and 13,635 experimentally recorded interactions from NPInter. Each answer shows its evidence and a confidence score based on how strong the supporting experiments are, so you can see why the system believes what it says.
+
+A general-purpose LLM answers questions like these from memory and can invent sequences, structures or binding partners. Here the LLM only plans the work and writes up the result; the facts come from the agents and the databases behind them.
 
 An orchestrator built on Llama 3.3 70B (served by Groq) reads the question, works out which RNA it is about and what is being asked, and sends it to the four specialist agents it needs. Their results are assembled into an evidence graph, scored by how strong the supporting experiments are, and passed back to the LLM to write the answer.
 
