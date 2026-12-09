@@ -1183,8 +1183,11 @@ if __name__ == "__main__":
     print("COMPLETE lncRNA SYSTEM - TEST MODE")
     print("="*80)
     
-    # Initialize (requires Groq API key)
-    api_key = "your_groq_api_key_here"
+    # Initialize (requires a Groq API key in the GROQ_API_KEY environment variable)
+    import os
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise SystemExit("Set the GROQ_API_KEY environment variable to run this example.")
     system = CompleteLncRNASystem(groq_api_key=api_key)
     
     # Print status
